@@ -33,7 +33,7 @@ Deep documentation for [Lumina](https://github.com/abdul-abdi/lumina) — the RE
 
 ## Agent authors
 
-See **[AGENT.md](https://github.com/abdul-abdi/lumina/blob/main/AGENT.md)** in the repo for the compact agent-facing reference. The wiki adds depth; `AGENT.md` is what you hand to an agent as a system-prompt fragment.
+See **[AGENTS.md](https://github.com/abdul-abdi/lumina/blob/main/AGENTS.md)** in the repo for the compact agent-facing reference — it follows the [agents.md](https://agents.md) open standard stewarded by the Agentic AI Foundation. The wiki adds depth; `AGENTS.md` is what you hand to an agent as a system-prompt fragment.
 
 ---
 

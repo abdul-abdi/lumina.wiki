@@ -25,4 +25,4 @@
 - [Debugging](Debugging)
 
 ---
-[Repo](https://github.com/abdul-abdi/lumina) · [README](https://github.com/abdul-abdi/lumina/blob/main/README.md) · [AGENT.md](https://github.com/abdul-abdi/lumina/blob/main/AGENT.md)
+[Repo](https://github.com/abdul-abdi/lumina) · [README](https://github.com/abdul-abdi/lumina/blob/main/README.md) · [AGENTS.md](https://github.com/abdul-abdi/lumina/blob/main/AGENTS.md)
