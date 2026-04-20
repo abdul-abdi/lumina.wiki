@@ -138,3 +138,84 @@ This is optional — the release workflow publishes an ad-hoc signed binary that
 - Respect the dispatcher pattern in `CommandRunner` — don't share state between `exec` and `pty_exec` maps.
 
 See `CLAUDE.md` at the repo root for the architecture invariants agents are expected to follow.
+
+---
+
+## Build Lumina Desktop.app (v0.7.0)
+
+Two paths — pick one.
+
+### Option A: SPM only, no Xcode needed (recommended)
+
+```bash
+bash scripts/build-app.sh --install
+```
+
+What the script does:
+
+1. `swift build -c release --product LuminaDesktopApp`
+2. Copies the binary into `.build/Lumina.app/Contents/MacOS/Lumina`
+3. Writes `Info.plist` (CFBundleExecutable, `.luminaVM` UTI, ARM64 minimum macOS 14)
+4. Copies the generated `scripts/AppIcon.icns` into `Contents/Resources/` and sets `CFBundleIconFile`
+5. `codesign --force --sign - --entitlements … --options runtime`
+6. Installs to `/Applications/Lumina.app` and opens it
+
+Environment variables:
+
+- `LUMINA_BUILD_CONFIG=debug` — build debug instead of release (faster, larger)
+- `LUMINA_SIGN_IDENTITY="Developer ID Application: Your Name (XXXXXXX)"` — codesign with a real identity instead of ad-hoc (required for notarization)
+
+Regenerate the `.icns` after editing `scripts/generate-icon.swift`:
+
+```bash
+swift scripts/generate-icon.swift
+```
+
+### Option B: Xcode project via xcodegen
+
+```bash
+brew install xcodegen
+cd Apps/LuminaDesktop
+xcodegen generate                # reads project.yml, writes LuminaDesktop.xcodeproj
+xcodebuild -scheme LuminaDesktop -configuration Release build
+```
+
+The `.xcodeproj` is gitignored — `project.yml` is the source of truth. Contributors who prefer Xcode's editor/debugger use this path; SPM is still the primary build system.
+
+## Smoke-test the EFI pipeline
+
+```bash
+make test-desktop
+```
+
+Downloads a small Alpine ARM64 ISO into `~/.lumina/cache/` on first run (trust-on-first-use checksum pinning), boots it through `VZEFIBootLoader` for 20 seconds, asserts `vm.boot()` succeeded + EFI variable store materialised + VM stayed alive. Expected runtime: ~45s including first-time ISO download.
+
+## Notarization (for v0.7.1+)
+
+Once Apple Developer Program access is configured:
+
+```bash
+export LUMINA_SIGN_IDENTITY="Developer ID Application: Your Name (TEAM_ID)"
+bash scripts/build-app.sh
+
+# Then notarize:
+ditto -c -k --keepParent .build/Lumina.app /tmp/Lumina.zip
+xcrun notarytool submit /tmp/Lumina.zip \
+    --apple-id you@example.com \
+    --team-id TEAM_ID \
+    --password @keychain:NOTARYTOOL_PASSWORD \
+    --wait
+xcrun stapler staple .build/Lumina.app
+```
+
+Finally build a DMG with `create-dmg` or `hdiutil`. v0.7.0 ships ad-hoc only; v0.7.1 adds the notarized distribution script.
+
+## Release workflow (CI)
+
+A tag push (`git tag lumina-v0.7.0 && git push --tags`) triggers `.github/workflows/ci.yml`'s release job on a `macos-15` runner. Current release artifacts:
+
+- `lumina-cli-0.7.0-darwin-arm64.tar.gz` — the CLI binary + default agent image
+- `lumina-image-default.tar.gz` — the baked agent-path VM image
+- (v0.7.1+) `Lumina-Desktop-0.7.0.dmg` — notarized `.app` bundle
+
+Ad-hoc `.app` tarball already ships as a release attachment; the DMG awaits notarization infra.

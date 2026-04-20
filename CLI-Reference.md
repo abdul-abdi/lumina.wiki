@@ -139,3 +139,86 @@ lumina network run manifest.json              # multi-VM private network; see Mu
 | **Network** | Always configured, `network_ready` awaited before exec |
 | **Image pull** | Auto-pulls default image on first `run` |
 | **Session ID parsing** | Accepts `{"sid":"UUID"}` JSON or bare UUID |
+
+---
+
+## `lumina desktop` (v0.7.0) — full-OS guests
+
+Parallel subcommand tree for booting Linux desktop ISOs, Windows 11 ARM, and macOS guests. Bundles live at `~/.lumina/desktop-vms/<uuid>/` and are shared with the Lumina Desktop app (FSEvents watcher picks up CLI changes in ~80ms).
+
+### `lumina desktop create`
+
+```bash
+lumina desktop create \
+    [--root <path>] \
+    --name <name> \
+    --os-variant <id> \
+    --memory <e.g. 4GB> \
+    --cpus <N> \
+    --disk-size <e.g. 32GB> \
+    [--iso <path>] \
+    [--force] \
+    [--json]
+```
+
+Creates a `.luminaVM` bundle: `manifest.json` + sparse `disk.img` allocated via `ftruncate` + an optional `pending-iso.path` sidecar pointing at the installer ISO for first boot. `--root` defaults to `~/.lumina/desktop-vms/<uuid>/`.
+
+`--force` skips the ARM64 architecture pre-flight that `ISOInspector.detectArchitecture` runs on `--iso`. Pre-flight rejects x86_64 and RISC-V ISOs with exit code 2 by default.
+
+Valid `--os-variant` IDs: `ubuntu-24.04`, `kali-rolling`, `fedora-42`, `debian-12`, `alpine-virt`, `windows-11-arm`, `macos-latest`.
+
+### `lumina desktop boot`
+
+```bash
+lumina desktop boot <bundle-path> \
+    [--headless] \
+    [--serial <file>] \
+    [--timeout <seconds>] \
+    [--rosetta]
+```
+
+Loads the bundle, constructs `VMOptions.bootable = .efi(EFIBootConfig(...))`, starts the VM. Graphics enabled by default; `--headless` omits them for diagnostic serial-only boots. `--serial <file>` captures the guest serial console. `--timeout 0` (default) runs indefinitely; any positive value auto-shuts after that many seconds. `--rosetta` mounts `VZLinuxRosettaDirectoryShare` as `/run/lumina-rosetta` in Linux guests — lets the guest execute x86_64 user binaries.
+
+The bundle's `pending-iso.path` sidecar is consumed on first boot and auto-cleaned if the referenced file no longer exists (stale-temp-ISO resilience).
+
+### `lumina desktop ls`
+
+```bash
+lumina desktop ls [--json]
+```
+
+Enumerates `~/.lumina/desktop-vms/`. Human-readable table on TTY, JSON when piped. Empty library prints `No desktop VMs found in ...`.
+
+JSON payload per entry:
+
+```json
+{
+  "id": "<uuid>",
+  "name": "Ubuntu Dev",
+  "osFamily": "linux",
+  "osVariant": "ubuntu-24.04",
+  "memoryBytes": 4294967296,
+  "cpuCount": 2,
+  "diskBytes": 34359738368,
+  "createdAt": "2026-04-20T...Z",
+  "lastBootedAt": "2026-04-20T...Z" | null,
+  "schemaVersion": 1
+}
+```
+
+### `lumina desktop install-macos`
+
+```bash
+lumina desktop install-macos <bundle-path> \
+    --ipsw <path> \
+    [--memory <e.g. 8GB>] \
+    [--cpus <N>]
+```
+
+Takes a bundle created with `--os-variant macos-latest`, runs `VZMacOSInstaller.install` against the IPSW, prints progress every 5%. Resolves the hardware model from the IPSW's `mostFeaturefulSupportedConfiguration`, generates a fresh `VZMacMachineIdentifier`, persists both as sidecars so subsequent boots use the same identity. Takes 30+ minutes.
+
+### Compatibility
+
+- All `lumina desktop` commands require macOS 14+ on Apple Silicon (same as the rest of Lumina).
+- `install-macos` additionally requires an IPSW corresponding to macOS 12+ (Apple's licensing floor for VM guests).
+- x86 ISOs rejected by `desktop create` unless `--force`.

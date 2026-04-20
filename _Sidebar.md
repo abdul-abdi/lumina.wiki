@@ -3,10 +3,17 @@
 **Direction**
 - [Roadmap](Roadmap)
 
+**Lumina Desktop (v0.7.0)**
+- [Desktop App Guide](Desktop-App-Guide)
+- [Recipe — Install Ubuntu desktop](Recipe-Install-Ubuntu-Desktop)
+- [Recipe — Install Windows 11 ARM](Recipe-Install-Windows-11-ARM)
+- [Recipe — macOS in a VM](Recipe-macOS-in-a-VM)
+
 **Reference**
 - [CLI Reference](CLI-Reference)
 - [Protocol Reference](Protocol-Reference)
 - [Swift Library](Swift-Library)
+- [Migration 0.6 → 0.7](Migration-0.6-to-0.7)
 - [Migration 0.5 → 0.6](Migration-0.5-to-0.6)
 
 **Architecture**
@@ -18,7 +25,7 @@
 - [Multi-VM Networking](Multi-VM-Networking)
 - [Building from Source](Building-from-Source)
 
-**Recipes**
+**Agent recipes**
 - [Claude Code in a VM](Recipe-Claude-Code-in-VM)
 - [Pre-warmed CI pool](Recipe-CI-Pool)
 - [Web dev with --forward](Recipe-Web-Dev-Forward)
@@ -28,4 +35,4 @@
 - [Debugging](Debugging)
 
 ---
-[Repo](https://github.com/abdul-abdi/lumina) · [README](https://github.com/abdul-abdi/lumina/blob/main/README.md) · [AGENTS.md](https://github.com/abdul-abdi/lumina/blob/main/AGENTS.md)
+[Repo](https://github.com/abdul-abdi/lumina) · [README](https://github.com/abdul-abdi/lumina/blob/main/README.md) · [AGENTS.md](https://github.com/abdul-abdi/lumina/blob/main/AGENTS.md) · [lumina.run](https://lumina.run)

@@ -4,15 +4,24 @@ Deep documentation for [Lumina](https://github.com/abdul-abdi/lumina) — the RE
 
 ## Start here
 
-- **[CLI Reference](CLI-Reference)** — every command, every flag
-- **[Roadmap](Roadmap)** — what's shipped, what's in flight (v0.7.0 desktop stack)
-- **[Migration 0.5 → 0.6](Migration-0.5-to-0.6)** — breaking changes in the current release
+- **[Lumina Desktop App Guide](Desktop-App-Guide)** — the SwiftUI app shipped in v0.7.0: library, wizard, ⌘K launcher, fullscreen, keyboard shortcuts
+- **[CLI Reference](CLI-Reference)** — every command, every flag (agent + desktop)
+- **[Roadmap](Roadmap)** — what's shipped, what's in flight
+- **[Migration 0.6 → 0.7](Migration-0.6-to-0.7)** — additions (no breaking changes)
+
+## Install a full-OS guest (v0.7.0)
+
+Three recipes for the new Lumina Desktop stack:
+
+- **[Install Ubuntu desktop](Recipe-Install-Ubuntu-Desktop)** — the easy path
+- **[Install Windows 11 on ARM](Recipe-Install-Windows-11-ARM)** — retail ISO
+- **[macOS in a VM](Recipe-macOS-in-a-VM)** — IPSW restore (Apple Silicon host only)
 
 ## Architecture & protocol
 
-- **[Architecture](Architecture)** — VM actor, executor pinning, dispatcher maps, session IPC, PTY + port-forward lifecycle
-- **[Protocol Reference](Protocol-Reference)** — full vsock and session IPC wire formats
-- **[Swift Library](Swift-Library)** — library API patterns for driving Lumina from code
+- **[Architecture](Architecture)** — VM actor, executor pinning, dispatcher maps, session IPC, PTY + port-forward lifecycle; EFI + macOS boot pipelines
+- **[Protocol Reference](Protocol-Reference)** — full vsock and session IPC wire formats, including clipboard port 1025
+- **[Swift Library](Swift-Library)** — library API patterns including `BootableProfile`, `VMBundle`, `MacOSVM`
 
 ## Usage guides
 
@@ -20,7 +29,7 @@ Deep documentation for [Lumina](https://github.com/abdul-abdi/lumina) — the RE
 - **[Volumes](Volumes)** — named persistent storage
 - **[Multi-VM Networking](Multi-VM-Networking)** — shared private network between VMs
 
-## Recipes
+## Agent recipes
 
 - **[Recipe — Claude Code in a VM](Recipe-Claude-Code-in-VM)**
 - **[Recipe — Pre-warmed CI pool](Recipe-CI-Pool)**
@@ -30,7 +39,7 @@ Deep documentation for [Lumina](https://github.com/abdul-abdi/lumina) — the RE
 
 - **[Performance Methodology](Performance-Methodology)** — how to reproduce the numbers in the README
 - **[Debugging](Debugging)** — serial console, crash diagnosis, `LuminaError` states
-- **[Building from Source](Building-from-Source)** — guest agent, custom kernel, baked image
+- **[Building from Source](Building-from-Source)** — guest agent, custom kernel, baked image, `.app` bundle
 
 ## Agent authors
 

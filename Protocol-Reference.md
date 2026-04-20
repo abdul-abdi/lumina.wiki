@@ -147,3 +147,27 @@ On the client side, `.error(message:)` responses map back to the v0.6.0 unified-
 | anything else | `"session_disconnected"` |
 
 Socket-level disconnects (server dropped mid-stream) also map to `"session_disconnected"`. See `Sources/lumina-cli/CLI.swift:errorStateForExecMessage`.
+
+---
+
+## Clipboard + drag-drop protocol (v0.7.0 M7 scaffold) — vsock port 1025
+
+Distinct from the agent protocol on port 1024. Newline-delimited JSON, same encoding style. The host-side types (`ClipboardMessage` in `Sources/Lumina/ClipboardProtocol.swift`) ship in v0.7.0; the guest-side `lumina-guest` binary + apt/dnf repo completing the loop land in v0.7.1.
+
+### Messages
+
+| `type` | Direction | Fields | Meaning |
+|---|---|---|---|
+| `set_guest_clipboard` | host → guest | `data`, `mime` | Replace the guest's clipboard. MIME is typically `text/plain` or `text/html`. |
+| `get_guest_clipboard` | host → guest | — | Ask the guest to send its current clipboard. |
+| `guest_clipboard_is` | guest → host | `data`, `mime` | Response to `get_guest_clipboard`, or unsolicited when the guest clipboard changes. |
+| `file_drop_start` | host → guest | `name`, `size` | Begin a file drop. |
+| `file_drop_chunk` | host → guest | `data` | Base64-encoded chunk (64 KB max before newline). Many in sequence. |
+| `file_drop_end` | host → guest | — | All chunks sent; guest finalises. |
+| `file_drop_done` | guest → host | `path` | File landed at `path` in the guest. |
+| `heartbeat` | either | — | Keepalive. |
+| `error` | either | `message` | Non-fatal error report. |
+
+Unknown `type` values cause a decode failure — both sides fail hard rather than silently skip.
+
+Connection is established once `lumina-guest.service` is running inside the guest; the host side opens a vsock listener on port 1025 when a Linux-desktop session starts with `VMOptions.graphics != nil`. Clipboard sync is off for VMs created without the cloud-init seed (BYO ISO path).

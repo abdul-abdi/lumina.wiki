@@ -197,3 +197,128 @@ For CLI consumers, these cases map to the four unified-envelope error states —
 - Pool bulk work. If you have >4 concurrent invocations, `Pool` amortizes boot across them.
 - Cache custom images. `createImage` is slow (it boots + builds), but the resulting image boots at the same ~300ms.
 - Prefer `--copy` + `--download` to `--volume` for heavy writes. Virtio-fs is excellent for reads and light writes, less so for thousands of small writes.
+
+---
+
+## Desktop guests (v0.7.0)
+
+v0.7.0 adds full-OS guest support via `VMOptions.bootable: BootableProfile?`. When nil (default), the agent path runs unchanged. When set, you get EFI boot (Linux / Windows) or the macOS path (`MacOSVM` actor).
+
+### Boot a `.luminaVM` bundle
+
+```swift
+import Lumina
+import LuminaBootable
+
+let bundle = try VMBundle.load(
+    from: URL(fileURLWithPath: NSString(string: "~/.lumina/desktop-vms/<uuid>").expandingTildeInPath)
+)
+
+var opts = VMOptions.default
+opts.memory = bundle.manifest.memoryBytes
+opts.cpuCount = bundle.manifest.cpuCount
+opts.graphics = GraphicsConfig(widthInPixels: 1920, heightInPixels: 1080)
+opts.sound = SoundConfig(enabled: true)
+opts.bootable = .efi(EFIBootConfig(
+    variableStoreURL: bundle.efiVarsURL,
+    primaryDisk: bundle.primaryDiskURL,
+    cdromISO: nil       // set on first boot from `pending-iso.path`
+))
+
+let vm = VM(options: opts)
+try await vm.boot()
+
+// Render in SwiftUI via LuminaDesktopKit's LuminaVirtualMachineView
+// (needs @MainActor):
+let handle = await vm.vzMachine()
+if let vz = handle.machine {
+    // Pass `vz` into LuminaVirtualMachineView(virtualMachine:)
+}
+```
+
+### Create a bundle from code
+
+```swift
+let root = FileManager.default.homeDirectoryForCurrentUser
+    .appendingPathComponent(".lumina/desktop-vms/\(UUID().uuidString)")
+
+let bundle = try VMBundle.create(
+    at: root,
+    name: "Ubuntu Dev",
+    osFamily: .linux,
+    osVariant: "ubuntu-24.04",
+    memoryBytes: 4 * 1024 * 1024 * 1024,
+    cpuCount: 2,
+    diskBytes: 32 * 1024 * 1024 * 1024
+)
+
+try DiskImageAllocator.allocate(
+    at: bundle.primaryDiskURL,
+    logicalSize: 32 * 1024 * 1024 * 1024
+)
+
+// Optional: stage an installer ISO for first boot
+let sidecar = bundle.rootURL.appendingPathComponent("pending-iso.path")
+try Data("/path/to/ubuntu-arm64.iso".utf8).write(to: sidecar)
+```
+
+### macOS guests
+
+```swift
+var cfg = MacOSBootConfig(
+    ipsw: URL(fileURLWithPath: "/path/to/UniversalMac.ipsw"),
+    auxiliaryStorage: bundle.auxiliaryStorageURL,
+    primaryDisk: bundle.primaryDiskURL
+)
+
+let vm = MacOSVM(bootConfig: cfg, memoryBytes: 8 * 1024 * 1024 * 1024, cpuCount: 4)
+
+// Install (30+ minutes)
+try await vm.install { progress in
+    print("  \(Int(progress * 100))% complete")
+}
+
+// Boot an already-installed macOS guest (persists hw model + machine id)
+try await vm.boot()
+```
+
+### The IPSW catalog
+
+```swift
+let cache = IPSWCatalogCache()   // defaults to Mesu scraper + 24h TTL
+let entries = await cache.entries()
+for e in entries {
+    print("\(e.version) \(e.build) — \(e.url.absoluteString)")
+}
+```
+
+Scraper failures fall through to the last known-good cache, so the wizard stays usable offline.
+
+### Host inspection
+
+```swift
+let host = HostInfo.current
+print(host.modelName)                     // "MacBookPro17,1" etc.
+print(host.physicalMemoryBytes)
+print(host.processorCount)
+
+let freeBytes = HostInfo.freeDiskBytes(at: bundle.rootURL) ?? 0
+print(formatBytesHuman(freeBytes))
+```
+
+### Live stats from the app
+
+`LuminaDesktopKit.VMLiveStats(bundle:)` runs a 2-second timer polling `actualDiskBytes` into a 60-sample ring buffer. Exposes `normalised: [Double]` for Canvas rendering and `growthRate: Double` (bytes/sec over the last 5 samples). The `DiskSparkline` SwiftUI view consumes this directly.
+
+```swift
+let stats = VMLiveStats(bundle: bundle)
+// in a SwiftUI view:
+DiskSparkline(stats: stats, tint: .orange, running: session.status == .running)
+    .frame(height: 24)
+```
+
+### Sendable boundaries for the desktop path
+
+- `VZVirtualMachine` is not `Sendable`. `VM.vzMachine()` returns a `VM.VZMachineHandle` which is `@unchecked Sendable` — the contract is "touch it on the main thread only." `LuminaVirtualMachineView` is `@MainActor` so this is natural.
+- `MacOSVM` is a parallel actor to `VM` — same executor-pinned pattern. The VZ object never leaves the actor.
+- All `BootableProfile` / `EFIBootConfig` / `MacOSBootConfig` / `VMBundle` values are `Sendable, Equatable`.

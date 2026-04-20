@@ -149,3 +149,92 @@ See the v0.6.0 stress run results in PR #9 or `tests/stress.sh` output:
 - **S6:** 5 `--forward` lifecycle cycles — listener up/down each time
 
 Run it yourself with `bash tests/stress.sh` after `make install`.
+
+---
+
+## v0.7.0 measurements (desktop path)
+
+Recorded 2026-04-20 on M3 Pro, macOS 26.4, release build of the `feat/v070-desktop-stack` branch.
+
+### App launch + runtime
+
+| Metric | Value | How measured |
+|---|---|---|
+| Cold launch | **1,226ms** | Fresh after `pkill Lumina`; `open /Applications/Lumina.app` → `System Events` reports 1 window |
+| Warm launch (3-run median) | **542ms** | Three consecutive launches with 500ms gap; dyld cache hot |
+| RSS steady-state | **114 MB** | `ps -o rss` with library loaded, 1 card visible, no VM running |
+| Binary size | **4.6 MB** | `du -sh .build/Lumina.app` — no Sparkle, no bundled frameworks |
+
+### EFI VM boot (Alpine ARM64, 1 GB RAM, 1 GB disk, 2 CPU)
+
+| Metric | Value |
+|---|---|
+| `vm.boot()` call → "Booted" message | **~852ms** |
+| EFI variable store materialised | 131 KB file at `efi.vars` |
+| Host overhead per running VM (Lumina CLI RSS) | ~25 MB |
+| Timeout-held boot lifetime | 15s, clean shutdown |
+
+### Agent path (v0.7.0 regression check)
+
+Cold boot `lumina run "true"`, 5 consecutive runs:
+
+| Run | Duration |
+|---|---|
+| 1 (dyld cold) | 821ms |
+| 2 | 550ms |
+| 3 | 524ms |
+| 4 | 535ms |
+| 5 | 558ms |
+
+P50 ≈ **540ms**. CI gate threshold 2000ms. No regression from v0.6.0 (agent path is byte-identical; overhead is compile-time from new targets linking, not runtime).
+
+### Concurrency
+
+```bash
+for i in 1 2 3 4; do
+    lumina run "echo ping" &
+done
+wait
+```
+
+Wall-clock: **753ms** for all 4 to complete. Individual durations: 677ms, 681ms, 700ms, 711ms. Apple Silicon + VZ scales linearly up to ~10 concurrent VMs on an 18 GB host before memory pressure kicks in.
+
+### FSEvents live library
+
+Creating a VM via CLI while the Lumina.app library is open:
+
+| Event | Latency |
+|---|---|
+| `manifest.json` lands on disk → sidebar VM count increments | ~80ms (coalesce window) |
+| Card visible in grid | +1 frame (~16ms) |
+| Card sparkline starts populating | +2s (first sample tick) |
+
+Total perceptible "I created a VM in Terminal, the app shows it" interval: ≤ 150ms.
+
+### Reproduce
+
+From a repo checkout:
+
+```bash
+# Agent path cold-boot P50
+make build
+for i in 1 2 3 4 5; do
+    .build/arm64-apple-macosx/debug/lumina run "true" | jq -r .duration_ms
+done
+
+# Desktop path cold-boot EFI
+make test-desktop         # uses the cached Alpine ISO at ~/.lumina/cache/alpine-efi.iso
+
+# App launch timing
+bash scripts/build-app.sh --install
+for i in 1 2 3 4 5; do
+    pkill -f "/Applications/Lumina.app"; sleep 0.5
+    START=$(python3 -c "import time; print(int(time.time()*1000))")
+    open /Applications/Lumina.app
+    while ! osascript -e 'tell application "System Events" to get count of windows of process "Lumina"' 2>/dev/null | grep -q 1; do
+        sleep 0.05
+    done
+    END=$(python3 -c "import time; print(int(time.time()*1000))")
+    echo "launch: $((END - START))ms"
+done
+```
