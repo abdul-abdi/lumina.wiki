@@ -1,5 +1,8 @@
 ### Lumina Wiki
 
+**Direction**
+- [Roadmap](Roadmap)
+
 **Reference**
 - [CLI Reference](CLI-Reference)
 - [Protocol Reference](Protocol-Reference)

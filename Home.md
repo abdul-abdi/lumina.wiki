@@ -5,6 +5,7 @@ Deep documentation for [Lumina](https://github.com/abdul-abdi/lumina) — the RE
 ## Start here
 
 - **[CLI Reference](CLI-Reference)** — every command, every flag
+- **[Roadmap](Roadmap)** — what's shipped, what's in flight (v0.7.0 desktop stack)
 - **[Migration 0.5 → 0.6](Migration-0.5-to-0.6)** — breaking changes in the current release
 
 ## Architecture & protocol
