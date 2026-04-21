@@ -112,7 +112,8 @@ Four steps:
 1. **Choose an OS** — 7 tiles (Ubuntu, Kali, Fedora, Debian, Windows 11 ARM, macOS, BYO)
 2. **Variant** — shows the canonical download URL + `Open in Browser` + `Copy URL` buttons + file picker for the ISO/IPSW you already have
 3. **Resources** — sliders for Memory / CPU / Disk auto-ceil to host limits, warn on overcommit (> 2/3 host RAM, > 90% of free disk). HostChipBar above the sliders shows your Mac model + free disk live.
-4. **Review + Create** — edit the default name, confirm, create
+4. **Review + Create** — edit the default name, confirm, create.
+   - **Integrity check**: If the picked file is associated with a catalog tile (Ubuntu / Kali / Fedora / Debian), the wizard streams it through SHA-256 and compares against the digest in `DesktopOSCatalog`. A "Verifying ISO against published SHA-256…" row shows during hashing (typically 2–6s for a multi-GB ISO). On mismatch, creation is refused with the expected and actual digests; the message tells you to re-download from the vendor URL shown in step 2. BYO / Windows-MSA / macOS-IPSW files don't have catalog digests and flow through unchecked (Apple IPSWs are signed and verified by VZ at restore time).
 
 Esc / Cancel dismisses. ⌘↵ is Next / Create.
 
@@ -124,7 +125,12 @@ Drop any `.iso` / `.img` / `.ipsw` file onto the library window. The wizard open
 
 ## Fullscreen
 
-⌘⌃F enters macOS native fullscreen. The window toolbar hides; a capsule chrome with VM name + STOP + Exit Full Screen reveals when the mouse approaches the top edge of the screen. 2.5 seconds of inactivity and the chrome fades. ESC or ⌘⌃F exits. The macOS menu bar also auto-reveals at the top edge so every `VM →` menu item is one hover away.
+⌘⌃F enters macOS native fullscreen.
+
+- **macOS 15+** uses the native toolbar auto-hide: `windowToolbarFullScreenVisibility(.onHover)` hides the unified toolbar and reveals it when the mouse approaches the top of the screen — the same gesture that unfurls the menu bar.
+- **macOS 14** falls back to `LegacyFullscreenConfigurator`, which drives `NSApp.presentationOptions` on the enter/exit fullscreen notifications to match the same behavior.
+
+ESC or ⌘⌃F exits. The macOS menu bar auto-reveals at the top edge so every `VM →` menu item is one hover away.
 
 ## Host-filesystem layout
 

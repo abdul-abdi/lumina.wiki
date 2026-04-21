@@ -165,6 +165,8 @@ Creates a `.luminaVM` bundle: `manifest.json` + sparse `disk.img` allocated via 
 
 `--force` skips the ARM64 architecture pre-flight that `ISOInspector.detectArchitecture` runs on `--iso`. Pre-flight rejects x86_64 and RISC-V ISOs with exit code 2 by default.
 
+> **Integrity check:** `--iso` currently runs **arch pre-flight only**, not SHA-256 verification. The Lumina Desktop app wizard verifies catalog-ISO picks against `DesktopOSCatalog`'s baked digest before creating the VM; the CLI doesn't yet (tracked on the v0.7.1 roadmap). If you're scripting and integrity matters, `shasum -a 256` the file against the published SHA256SUMS before passing to `--iso`, or route creation through the app. See [ISO Integrity](ISO-Integrity).
+
 Valid `--os-variant` IDs: `ubuntu-24.04`, `kali-rolling`, `fedora-42`, `debian-12`, `alpine-virt`, `windows-11-arm`, `macos-latest`.
 
 ### `lumina desktop boot`

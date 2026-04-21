@@ -31,6 +31,12 @@ curl -s https://cdimage.ubuntu.com/releases/noble/release/SHA256SUMS \
     | grep 'live-server-arm64' | sha256sum -c --ignore-missing
 ```
 
+> **If you use the Lumina.app wizard, this check runs automatically.** The
+> wizard streams your picked file through SHA-256 and compares against the
+> digest in `DesktopOSCatalog`; a mismatch blocks VM creation. The CLI
+> path (`lumina desktop create --iso`) doesn't verify yet — scripting
+> users should run `shasum -a 256` themselves. See [ISO Integrity](ISO-Integrity).
+
 ## Via the app (GUI)
 
 1. Open Lumina → press **⌘K** → type `new ubuntu` → Enter. Or File → New VM from OS → Ubuntu 24.04 LTS.

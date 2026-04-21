@@ -1,6 +1,6 @@
 # Migration 0.6 → 0.7
 
-v0.7.0 is **additive** — no breaking changes to the v0.6.0 agent path. If you only use `lumina run` / `lumina session` / `lumina exec`, your scripts keep working byte-identical.
+v0.7.0 is **additive** — no breaking changes to the v0.6.0 agent path. If you only use `lumina run` / `lumina session` / `lumina exec`, your scripts keep working; the unified JSON envelope and every agent CLI flag emit the same bytes they did in v0.6.0.
 
 ## What's new
 
@@ -88,7 +88,7 @@ Installs to `/Applications/Lumina.app`, ad-hoc signed with the `com.apple.securi
 - Error states: `timeout` / `vm_crashed` / `connection_failed` / `session_disconnected` — unchanged
 - `lumina session` / `lumina exec` / `lumina cp` / `lumina ps` semantics — unchanged
 - vsock port 1024 agent protocol — unchanged
-- `VMOptions.graphics == nil` leaves the agent path byte-identical (CI regression gate verifies this on every push)
+- `VMOptions.bootable == nil && VMOptions.graphics == nil && VMOptions.sound == nil` keeps the agent path functionally equivalent to v0.6.0 within the CI P50 budget — the three opt-ins compile to one branch-not-taken each. The regression gate in `.github/workflows/ci.yml` enforces a 5-run cold-boot median ≤ 2000ms on every push.
 
 ## Filesystem layout additions
 

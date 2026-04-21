@@ -139,7 +139,7 @@ The gap is largely: (a) Lumina has zero daemon memory, (b) Lumina's session exec
 
 ## What I measured on this branch
 
-See the v0.6.0 stress run results in PR #9 or `tests/stress.sh` output:
+See the v0.6.0 stress run results in [PR #9](https://github.com/abdul-abdi/lumina/pull/9), the v0.7.0 results in [PR #10](https://github.com/abdul-abdi/lumina/pull/10), or `tests/stress.sh` output:
 
 - **S1:** 8 concurrent 1GB VMs complete cleanly
 - **S2:** 100K lines in ~1s

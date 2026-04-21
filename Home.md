@@ -8,6 +8,7 @@ Deep documentation for [Lumina](https://github.com/abdul-abdi/lumina) — the RE
 - **[CLI Reference](CLI-Reference)** — every command, every flag (agent + desktop)
 - **[Roadmap](Roadmap)** — what's shipped, what's in flight
 - **[Migration 0.6 → 0.7](Migration-0.6-to-0.7)** — additions (no breaking changes)
+- **[Lumina Desktop Troubleshooting](Lumina-Desktop-Troubleshooting)** — first-launch, ⌘K focus, sparklines, fullscreen, ISO hash mismatch
 
 ## Install a full-OS guest (v0.7.0)
 
@@ -22,6 +23,7 @@ Three recipes for the new Lumina Desktop stack:
 - **[Architecture](Architecture)** — VM actor, executor pinning, dispatcher maps, session IPC, PTY + port-forward lifecycle; EFI + macOS boot pipelines
 - **[Protocol Reference](Protocol-Reference)** — full vsock and session IPC wire formats, including clipboard port 1025
 - **[Swift Library](Swift-Library)** — library API patterns including `BootableProfile`, `VMBundle`, `MacOSVM`
+- **[LuminaVM Bundle Format](LuminaVM-Bundle-Format)** — what's inside `~/.lumina/desktop-vms/<uuid>/`, schema, portability
 
 ## Usage guides
 
@@ -38,6 +40,8 @@ Three recipes for the new Lumina Desktop stack:
 ## Operations
 
 - **[Performance Methodology](Performance-Methodology)** — how to reproduce the numbers in the README
+- **[Security & Signing](Security-and-Signing)** — ad-hoc vs notarization, entitlements, ISO integrity scope, host-guest boundary
+- **[ISO Integrity](ISO-Integrity)** — what verifies, what doesn't, how catalog digests stay current
 - **[Debugging](Debugging)** — serial console, crash diagnosis, `LuminaError` states
 - **[Building from Source](Building-from-Source)** — guest agent, custom kernel, baked image, `.app` bundle
 

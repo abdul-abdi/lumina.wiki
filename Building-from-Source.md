@@ -6,7 +6,7 @@ Most contributors only need `make install`. This page covers the deeper builds: 
 
 ```bash
 make build       # debug + codesign (entitlements required for VZ)
-make test        # 193 unit + 36 integration tests
+make test        # 289 unit + 36 integration tests (v0.7.0)
 make release     # optimized + codesign
 make install     # release build → ~/.local/bin/lumina
 make run ARGS="echo hello"

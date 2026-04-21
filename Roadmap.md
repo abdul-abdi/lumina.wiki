@@ -10,7 +10,7 @@ Lumina ships two product lines from a single monorepo:
 
 ## Shipped
 
-- **v0.7.0** (2026-04-20) — "Lumina Desktop." Full-OS guest stack across Linux / Windows 11 ARM / macOS. SwiftUI app with ⌘K launcher, live disk sparklines, FSEvents live library, per-OS branded cards. Rosetta-at-runtime, ARM64 ISO pre-flight, virtio sound, immersive fullscreen. Ad-hoc signed; notarization deferred to v0.7.1.
+- **v0.7.0** (2026-04-20) — "Lumina Desktop." Full-OS guest stack across Linux / Windows 11 ARM / macOS. SwiftUI app with ⌘K launcher, live disk sparklines, FSEvents live library, per-OS branded cards. Rosetta-at-runtime, ARM64 ISO pre-flight, virtio sound, native-fullscreen on 15+ (legacy on 14). **Fail-closed SHA-256 verification** of user-picked catalog ISOs with real per-vendor digests baked into `DesktopOSCatalog`. Concurrent-boot re-entry guard in `LuminaDesktopSession.boot()` for first-boot reliability. Ad-hoc signed; notarization deferred to v0.7.1.
 - **v0.6.0** (2026-04-20) — Interactive agent sessions: PTY, port forwarding, unified JSON envelope, `lumina ps`, typed exec errors.
 - **v0.5.0** — Agent-grade VM execution: concurrent exec, stdin piping, pre-warmed pools, pre-unified-envelope NDJSON.
 - Earlier — initial runtime, sessions, images, volumes.
@@ -32,7 +32,8 @@ Lumina ships two product lines from a single monorepo:
 
 - **Notarization** — once Apple Developer account is provisioned, `scripts/build-app.sh` takes a Developer ID identity via `LUMINA_SIGN_IDENTITY` env var. Everything else is a `notarytool submit` step.
 - **Lumina Guest Additions apt/dnf repo** at `https://guest.lumina.app/` — completes M7 clipboard + drag-drop in Linux guests
-- **Real SHA-256 checksums** in `DesktopOSCatalog` — fetched from vendor `SHA256SUMS` at wizard file-pick time
+- **Automated catalog re-scrape** — `drift.yml` already HEADs each `DesktopOSCatalog` URL weekly; promote to auto-PR when a vendor filename drifts so the baked SHA-256 doesn't go stale between releases. (Digest *verification* itself shipped in v0.7.0 — real digests + fail-closed wizard check.)
+- **CLI-side ISO SHA-256 verification** — `lumina desktop create --iso` runs the arch pre-flight but not the digest check; mirror the wizard's verification into the CLI.
 - **Per-VM Settings window** (currently only minimum Preferences)
 - **Windows scancode remap** applied at runtime (table already in `WindowsInputQuirks`)
 - **Snapshot tree browser** with `VZVirtualMachine.saveMachineStateTo` + revert
