@@ -120,6 +120,68 @@ sudo update_dyld_shared_cache -force   # ~30s
 
 Every visible card spawns a 2-second Timer. With 30+ visible cards scrolling, that's 15 timers/sec firing on the main actor. v0.7.1 plans to collapse these into a single shared timer; for now, scroll to the VMs you care about.
 
+## Boot reliability (v0.7.1)
+
+Four hardening changes landed in the `refactor/idiomatic-pass` branch and are on the path to v0.7.1. They change the troubleshooting surface for "installer shows DHCP failed" and "cancel mid-boot then retry failed" bugs.
+
+### Kali / Debian installer: "Network autoconfiguration failed — DHCP server may be slow"
+
+**Symptom.** Fresh Kali or Debian ARM64 installer reaches the `netcfg` step and displays "Network autoconfiguration failed. Your network is probably not using the DHCP protocol. Alternatively, the DHCP server may be slow or some network hardware is not working properly."
+
+**Root cause (two interacting issues).**
+
+1. **Random MAC per boot (pre-v0.7.1).** Every `VZVirtualMachine` was created with a fresh random locally-administered MAC. vmnet's `bootpd` tracked each boot as a new client and issued a fresh DHCP lease. The Debian installer's `netcfg` probes DHCP once with a short timeout — if the lease hasn't been fully recorded host-side by then, netcfg bails.
+2. **First-boot carrier race.** On a true first boot of any bundle, vmnet takes ~20–50 ms to bring the bridge up after `vm.start` returns. `netcfg` may probe before carrier-up on the first attempt.
+
+**Fix shipped in v0.7.1.** Every `.luminaVM` bundle now persists a stable `macAddress` in `manifest.json` (see [LuminaVM Bundle Format](LuminaVM-Bundle-Format)). Pre-v0.7.1 bundles are lazily backfilled on first boot via `VMBundle.ensureMACAddress()`. Subsequent reboots present the same L2 identity, vmnet keeps the lease hot, and the guest's IP is stable across reboots.
+
+**First-install workaround for the carrier race** (unchanged, still applies). The race is a Debian-installer timing issue, not a Lumina issue. In the failure screen:
+
+- Pick **"Retry network autoconfiguration"** from the installer menu. This works the majority of the time.
+- Or hit **Ctrl-Alt-F2** to drop to a shell:
+
+  ```
+  ip link                                    # find the virtio-net interface name
+  ip link set <iface> up
+  dhclient -v <iface>
+  exit
+  ```
+
+  Then return to the installer (Ctrl-Alt-F1) and re-run network config.
+
+If retrying does nothing *and* the shell output shows `no carrier`, the issue is likely a vmnet-level host problem:
+
+```bash
+# On the host:
+sudo log stream --predicate 'process == "bootpd"' --info
+```
+
+No DISCOVER → the packet isn't reaching vmnet's DHCP server. Check `sudo pfctl -sn | grep nat`.
+
+### "I cancelled the VM mid-boot and now retry fails with VZErrorDomain Code 2"
+
+**Pre-v0.7.1 symptom.** Clicking Stop during EFI firmware init, GRUB, or kernel boot left VZ holding an exclusive `flock()` on `disk.img` / `efi.vars`. The next boot attempt failed with `VZErrorDomain Code 2 — invalid storage device attachment`.
+
+**Fix shipped in v0.7.1.** `VM.boot()` now uses `withTaskCancellationHandler` around `vm.start(…)`. An outer Task cancel (Stop button, window close, session shutdown) calls `vm.stop(…)` on the executor queue, which resumes the start continuation, funnels through a single `catch` that calls `shutdownVM()` to release all locks, and throws `LuminaError.bootFailed(underlying: VMError.cancelled)`. The desktop session transitions to `.stopped`, the re-entry guard allows an immediate retry, and the next boot starts cold.
+
+If you still see Code 2 on post-v0.7.1 builds, one of the causes at the top of this page (stale pending-iso, missing primary disk, missing EFI variable store) applies — it's a real configuration problem, not a leaked lock.
+
+### Windows 11 ARM installer: "Windows cannot find the media"
+
+**Pre-v0.7.1 symptom.** The Windows 11 installer booted but could not locate installation media even though the ISO was attached.
+
+**Root cause.** Windows setup is picky about media type and refuses to install from a device that advertises itself as a regular disk (`VZVirtioBlockDeviceConfiguration`). Linux installers accept this, so the previous default worked for Ubuntu / Kali / Fedora / Debian but failed on Windows.
+
+**Fix shipped in v0.7.1.** `EFIBootConfig.preferUSBCDROM` (default `true` for `osFamily == .windows`) attaches the installer ISO via `VZUSBMassStorageDeviceConfiguration` on macOS 13+. Windows setup now sees a genuine removable drive and installs cleanly.
+
+### Ubuntu / Fedora install takes >30 minutes on my M-series
+
+Install-time I/O on APFS was slower than necessary because every guest flush issued a barrier-fsync. v0.7.1 introduces `EFIBootConfig.installPhase` (`true` automatically while `manifest.lastBootedAt == nil`) which uses `.fsync` synchronization on macOS 13+. On Debian partman the install time roughly halves. Post-install the disk returns to `.full` sync for real crash safety.
+
+### Pre-start delegate install
+
+A separate v0.7.1 reliability change that doesn't manifest as a specific error but affects every guest OS: the `VZVirtualMachineDelegate` is now attached **before** `vm.start(…)` in `VM.boot()` via `VM.setDelegate(_:)`. Any guest crash during the 300–500 ms kernel→init window (kernel panic, dracut timeout, missing hardware model, Windows TPM refusal) now fires `didStopWithError` into a live observer and the desktop session transitions to `.crashed(reason:)` instead of silently hanging at `.running`. If a VM card shows RUNNING but the framebuffer is frozen, that's the pre-v0.7.1 bug — it should not happen on a post-v0.7.1 build.
+
 ## Recovery cheat-sheet
 
 ```bash

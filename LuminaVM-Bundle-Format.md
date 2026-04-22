@@ -53,7 +53,8 @@ Source of truth: `VMBundleManifest` in `Sources/LuminaBootable/VMBundle.swift`.
   "cpuCount": 2,
   "diskBytes": 34359738368,
   "createdAt": "2026-04-20T14:32:10Z",
-  "lastBootedAt": "2026-04-21T09:15:02Z"
+  "lastBootedAt": "2026-04-21T09:15:02Z",
+  "macAddress": "5a:94:ef:00:01:23"
 }
 ```
 
@@ -69,6 +70,7 @@ Source of truth: `VMBundleManifest` in `Sources/LuminaBootable/VMBundle.swift`.
 | `diskBytes` | `UInt64` | **Logical** disk size (what the guest sees). Actual host consumption is whatever the guest has dirtied (sparse). |
 | `createdAt` | `Date` (ISO-8601) | Bundle creation time. |
 | `lastBootedAt` | `Date?` (ISO-8601, nullable) | Updated on every successful boot. Drives the "RECENT" menu and last-used sort. |
+| `macAddress` | `String?` (`xx:xx:xx:xx:xx:xx`, nullable) | **New in v0.7.1.** Stable locally-administered MAC persisted per bundle so every VZ machine instantiated from this bundle presents the same L2 identity to vmnet. Nil for pre-v0.7.1 bundles; lazily backfilled on first boot via `VMBundle.ensureMACAddress()`. See [Lumina Desktop Troubleshooting](Lumina-Desktop-Troubleshooting#kali--debian-installer-network-autoconfiguration-failed--dhcp-server-may-be-slow) for the DHCP-reliability motivation. |
 
 ### Editing manifest.json by hand
 
