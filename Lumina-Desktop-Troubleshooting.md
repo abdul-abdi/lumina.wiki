@@ -1,12 +1,12 @@
 # Lumina Desktop Troubleshooting
 
-Focused on the v0.7.0 SwiftUI app. For the agent runtime (disposable `run`, sessions, `exec`) see [Debugging](Debugging).
+Focused on the v0.7.0+ SwiftUI app. For the agent runtime (disposable `run`, sessions, `exec`) see [Debugging](Debugging).
 
 ## First launch
 
 ### Gatekeeper says "unidentified developer"
 
-Expected in v0.7.0 — the build is ad-hoc signed, not notarized (that lands in v0.7.1).
+Expected — the build is still ad-hoc signed as of v0.7.1. Notarization is blocked on an Apple Developer Program enrollment and is tracked on the v0.7.2 runway (see [ROADMAP](https://github.com/abdul-abdi/lumina/blob/main/ROADMAP.md)). The signing scaffolding (per-cert-class entitlements, hardened runtime) is already in `scripts/build-app.sh`; the missing pieces are the certificate + 4 CI secrets + `notarytool submit` in `release.yml`.
 
 ```bash
 # One-shot: clear quarantine
@@ -118,11 +118,11 @@ sudo update_dyld_shared_cache -force   # ~30s
 
 ### Sparkline lags or stutters on many cards
 
-Every visible card spawns a 2-second Timer. With 30+ visible cards scrolling, that's 15 timers/sec firing on the main actor. v0.7.1 plans to collapse these into a single shared timer; for now, scroll to the VMs you care about.
+**v0.7.1**: `VMLiveStats` is now owned by `AppModel` via `liveStats(for:)`, keyed by `bundle.manifest.id`. Grid and list views of the same bundle share one timer regardless of how many times the layout swaps. A 30-card library runs one timer per bundle total (not per view). Tests: `liveStatsAreCachedByBundleID`. If you still see lag on post-v0.7.1 builds, file an issue with CPU sample output.
 
-## Boot reliability (v0.7.1)
+## Boot reliability (shipped in v0.7.1)
 
-Four hardening changes landed in the `refactor/idiomatic-pass` branch and are on the path to v0.7.1. They change the troubleshooting surface for "installer shows DHCP failed" and "cancel mid-boot then retry failed" bugs.
+Five hardening changes shipped in v0.7.1. They change the troubleshooting surface for "installer shows DHCP failed", "cancel mid-boot then retry failed", "framebuffer blank during boot", and "Windows cannot find media" bugs.
 
 ### Kali / Debian installer: "Network autoconfiguration failed — DHCP server may be slow"
 
@@ -181,6 +181,28 @@ Install-time I/O on APFS was slower than necessary because every guest flush iss
 ### Pre-start delegate install
 
 A separate v0.7.1 reliability change that doesn't manifest as a specific error but affects every guest OS: the `VZVirtualMachineDelegate` is now attached **before** `vm.start(…)` in `VM.boot()` via `VM.setDelegate(_:)`. Any guest crash during the 300–500 ms kernel→init window (kernel panic, dracut timeout, missing hardware model, Windows TPM refusal) now fires `didStopWithError` into a live observer and the desktop session transitions to `.crashed(reason:)` instead of silently hanging at `.running`. If a VM card shows RUNNING but the framebuffer is frozen, that's the pre-v0.7.1 bug — it should not happen on a post-v0.7.1 build.
+
+### Framebuffer is blank — "VZ handshake in progress"
+
+**Pre-v0.7.1 symptom.** The running-VM window opens on a plain "CONNECTING TO DISPLAY… VZ handshake in progress" panel. EFI firmware init, bootloader, and the first 300–500 ms of kernel boot all run before the virtio-GPU driver claims the framebuffer. With no output at all, users couldn't tell the difference between "booting normally, wait a moment" and "silently panicked, reboot."
+
+**Fix shipped in v0.7.1.** `VM.serialTail(lines:)` + a ~4 Hz `LuminaDesktopSession` mirror Task feed `serialDigest`, which `RunningVMView` renders as a bottom-docked **SERIAL (tail)** strip during `.booting`. Content is ANSI-CSI-stripped, selectable, scroll-bounded to 120pt so the brand mark stays visible. On `.crashed` the strip expands to show the last 24 lines inline with the crash reason — usually the `dracut` or `systemd` line that preceded the panic.
+
+### Agent Images sidebar — how do I add one?
+
+New in v0.7.1: Desktop's sidebar has an **AGENT → Agent Images** section surfacing `~/.lumina/images/*`. These are built via the CLI — the Desktop doesn't currently ship an "image builder UI":
+
+```bash
+lumina images create mypy --from default --run "apk add python3"
+```
+
+The sidebar then shows `mypy` alongside `default`, `minimal`, etc. Row actions:
+
+- **Copy `run`** — copies `lumina run --image <name> 'uname -a'` to clipboard
+- **Open in Terminal** — spawns Terminal.app (via `osascript`) with `lumina session start --image <name>` pre-filled. You get a persistent session SID in the terminal; `exec` / `cp` / `stop` from there.
+- **Remove** — calls `ImageStore.clean()`. Baseline images (`default`, `default-legacy`, `default-baked-*`) are hidden behind a "BASELINE" badge and the Remove button — delete them via `lumina images remove` if you really want to.
+
+**Why not boot an agent image from Desktop directly?** Agent VMs are headless (no framebuffer, vsock + `lumina-agent` only). The Desktop window needs a graphics device. A hybrid "agent VM in a terminal view inside Desktop" is on the v0.7.2+ wishlist — for now the Open in Terminal action is the path.
 
 ## Recovery cheat-sheet
 

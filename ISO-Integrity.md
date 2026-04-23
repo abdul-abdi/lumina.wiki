@@ -78,7 +78,7 @@ Two mechanisms defend against digest drift:
 
 ### `drift.yml` weekly cron
 
-`.github/workflows/drift.yml` HEADs each catalog URL every Tuesday. If the vendor returns 404 / 410 / 301, the workflow opens an issue with the drifted URL so a maintainer can re-verify and push a catalog update. This is a reachability check, not a content check — a vendor that silently serves a different file under the same URL won't trip it. v0.7.1 plans to promote this to auto-PR with the new filename + re-verified digest.
+`.github/workflows/drift.yml` HEADs each catalog URL every Tuesday. If the vendor returns 404 / 410 / 301, the workflow opens an issue with the drifted URL so a maintainer can re-verify and push a catalog update. This is a reachability check, not a content check — a vendor that silently serves a different file under the same URL won't trip it. Promoting the workflow to auto-PR with the new filename + re-verified digest is tracked on the v0.7.2 runway (skipped in v0.7.1 to avoid auto-opening broken PRs on silent vendor edits).
 
 ## Updating a catalog entry (contributor flow)
 
@@ -116,11 +116,33 @@ Per-vendor GPG keys:
 | Fedora | Vendor signatures on a per-release basis | https://docs.fedoraproject.org/en-US/quick-docs/verify-fedora-iso/ |
 | Debian | varies | https://www.debian.org/CD/verify |
 
-## Why the CLI doesn't verify (yet)
+## CLI parity (v0.7.1)
 
-The CLI was shipped with arch pre-flight in v0.7.0 to keep parity with the shell-scripting use case — agents driving `lumina desktop create --iso` typically pre-verify with `shasum -a 256` in their own scripts. The app wizard was the higher-priority surface because its users don't run shell commands.
+`lumina desktop create --iso <file>` now runs the same SHA-256 stream as the wizard:
 
-v0.7.1 will add `--verify` / `--no-verify` flags to the CLI path; `--verify` will default to `true` for known `--os-variant` values that match `DesktopOSCatalog` entries.
+```bash
+lumina desktop create \
+    --name "Ubuntu 24.04" --os-variant ubuntu-24.04 \
+    --iso ~/Downloads/ubuntu-24.04.3-live-server-arm64.iso
+# → verifying Ubuntu 24.04 LTS (Server, ARM64) SHA-256 (2ee2163c…)
+# → ✓ SHA-256 matches
+```
+
+Matching is by **filename tail** against `DesktopOSCatalog[].isoURL.lastPathComponent`. A user-renamed ISO bypasses the check (no catalog match to anchor against); a catalog-named ISO that fails verification exits 2 without creating a bundle:
+
+```bash
+lumina desktop create --iso ./tampered.iso --os-variant ubuntu-24.04
+# → verifying Ubuntu 24.04 LTS (Server, ARM64) SHA-256 (2ee2163c…)
+# error: SHA-256 mismatch for ./tampered.iso.
+#   expected 2ee2163c9b901ff5926400e80759088ff3b879982a3956c02100495b489fd555
+#   actual   3f00deadbeef...
+# The file is corrupted, tampered with, or not the catalog version.
+# Pass --no-verify-iso to skip (not recommended).
+```
+
+Opt out explicitly with `--no-verify-iso` if you have a locally-rebuilt ISO that reuses a catalog filename legitimately. The flag is not needed for BYO distros with unique names — they're silently skipped (no catalog digest to compare against).
+
+BYO / Windows-MSA / Apple IPSW paths remain unverified by the filename-match logic. Apple IPSWs still benefit from `VZMacOSRestoreImage.load` signature validation at restore time.
 
 ## Related
 

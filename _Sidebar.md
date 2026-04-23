@@ -3,7 +3,7 @@
 **Direction**
 - [Roadmap](Roadmap)
 
-**Lumina Desktop (v0.7.0)**
+**Lumina Desktop (v0.7.0+, v0.7.1 reliability)**
 - [Desktop App Guide](Desktop-App-Guide)
 - [Lumina Desktop Troubleshooting](Lumina-Desktop-Troubleshooting)
 - [Recipe — Install Ubuntu desktop](Recipe-Install-Ubuntu-Desktop)
@@ -15,6 +15,7 @@
 - [Protocol Reference](Protocol-Reference)
 - [Swift Library](Swift-Library)
 - [LuminaVM Bundle Format](LuminaVM-Bundle-Format)
+- [Migration 0.7.0 → 0.7.1](Migration-0.7.0-to-0.7.1)
 - [Migration 0.6 → 0.7](Migration-0.6-to-0.7)
 - [Migration 0.5 → 0.6](Migration-0.5-to-0.6)
 

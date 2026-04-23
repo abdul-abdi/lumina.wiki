@@ -47,11 +47,14 @@ lumina session start --memory 4GB --cpus 4
 lumina session start --disk-size 8GB          # larger rootfs
 lumina session start --volume data:/mnt       # mount at boot, repeatable
 lumina session start --forward 3000:3000      # host:guest TCP, repeatable, loopback-only
+lumina session start --ttl 30m                # v0.7.1: auto-shut-down after 30m idle
 lumina session list                           # JSON array
 lumina session stop <sid>                     # also releases forwarded ports
 ```
 
 `--memory`, `--cpus`, `--disk-size`, and `--forward` override their env-var equivalents (but a host-side forward has no env var — flag only).
+
+**`--ttl` (v0.7.1)** — idle-watchdog Task closes the listening socket when there has been no client activity AND zero active execs for the TTL. Parses `5s` / `3m` / `2h`. `0` (default) disables the watchdog; sessions live until `session stop`. A session with a live `exec` or `pty_exec` is never terminated mid-work — `activeExecCount` gates the shutdown. Exists to stop orphan `_session-serve` processes accumulating when callers crash or forget `session stop`; a 7-hour orphan was observed during stress testing pre-fix.
 
 ## `lumina ps` — live session inventory
 
@@ -158,6 +161,9 @@ lumina desktop create \
     --disk-size <e.g. 32GB> \
     [--iso <path>] \
     [--force] \
+    [--no-verify-iso] \
+    [--network nat|bridged] \
+    [--bridge-interface <iface>] \
     [--json]
 ```
 
@@ -165,7 +171,9 @@ Creates a `.luminaVM` bundle: `manifest.json` + sparse `disk.img` allocated via 
 
 `--force` skips the ARM64 architecture pre-flight that `ISOInspector.detectArchitecture` runs on `--iso`. Pre-flight rejects x86_64 and RISC-V ISOs with exit code 2 by default.
 
-> **Integrity check:** `--iso` currently runs **arch pre-flight only**, not SHA-256 verification. The Lumina Desktop app wizard verifies catalog-ISO picks against `DesktopOSCatalog`'s baked digest before creating the VM; the CLI doesn't yet (tracked on the v0.7.1 roadmap). If you're scripting and integrity matters, `shasum -a 256` the file against the published SHA256SUMS before passing to `--iso`, or route creation through the app. See [ISO Integrity](ISO-Integrity).
+**`--no-verify-iso` (v0.7.1)** — When the `--iso` filename matches the tail of a `DesktopOSCatalog` URL (e.g. `ubuntu-24.04.3-live-server-arm64.iso`), `desktop create` now streams 4 MB chunks through `CryptoKit.SHA256` and refuses mismatch (exit 2). BYO ISOs with no catalog match are silently skipped. `--no-verify-iso` opts out — useful for locally-rebuilt ISOs that reuse a catalog filename legitimately. See [ISO Integrity](ISO-Integrity#cli-parity-v071).
+
+**`--network` (v0.7.1)** — `nat` (default) uses vmnet NAT via `VZNATNetworkDeviceAttachment`. `bridged` uses `VZBridgedNetworkDeviceAttachment` — delegates DHCP to the user's real router and sidesteps vmnet's `bootpd` DISCOVER race entirely. Requires a Developer-ID-signed build with `com.apple.vm.networking`; ad-hoc builds reject the config at boot. `--bridge-interface en0` (optional) pins the bridge to a specific host NIC.
 
 Valid `--os-variant` IDs: `ubuntu-24.04`, `kali-rolling`, `fedora-42`, `debian-12`, `alpine-virt`, `windows-11-arm`, `macos-latest`.
 

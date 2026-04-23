@@ -54,7 +54,8 @@ Source of truth: `VMBundleManifest` in `Sources/LuminaBootable/VMBundle.swift`.
   "diskBytes": 34359738368,
   "createdAt": "2026-04-20T14:32:10Z",
   "lastBootedAt": "2026-04-21T09:15:02Z",
-  "macAddress": "5a:94:ef:00:01:23"
+  "macAddress": "5a:94:ef:00:01:23",
+  "networkMode": {"mode": "nat"}
 }
 ```
 
@@ -71,6 +72,7 @@ Source of truth: `VMBundleManifest` in `Sources/LuminaBootable/VMBundle.swift`.
 | `createdAt` | `Date` (ISO-8601) | Bundle creation time. |
 | `lastBootedAt` | `Date?` (ISO-8601, nullable) | Updated on every successful boot. Drives the "RECENT" menu and last-used sort. |
 | `macAddress` | `String?` (`xx:xx:xx:xx:xx:xx`, nullable) | **New in v0.7.1.** Stable locally-administered MAC persisted per bundle so every VZ machine instantiated from this bundle presents the same L2 identity to vmnet. Nil for pre-v0.7.1 bundles; lazily backfilled on first boot via `VMBundle.ensureMACAddress()`. See [Lumina Desktop Troubleshooting](Lumina-Desktop-Troubleshooting#kali--debian-installer-network-autoconfiguration-failed--dhcp-server-may-be-slow) for the DHCP-reliability motivation. |
+| `networkMode` | `NetworkMode?` (object, nullable) | **New in v0.7.1.** Network attachment mode. `null` → `{"mode":"nat"}` (default, vmnet NAT via `VZNATNetworkDeviceAttachment`). `{"mode":"bridged","interfaceIdentifier":"en0"}` (optional `interfaceIdentifier`) → `VZBridgedNetworkDeviceAttachment` — delegates DHCP to the user's real router and sidesteps vmnet's `bootpd` DISCOVER race entirely. **Requires a Developer-ID-signed build** with the `com.apple.vm.networking` entitlement; ad-hoc builds reject the config at `VZVirtualMachineConfiguration.validate()` and `VM.boot()` surfaces `LuminaError.bootFailed`. The CLI and app never silently downgrade — if you set `bridged` on an ad-hoc build the next boot fails loudly, surfacing the entitlement gap. |
 
 ### Editing manifest.json by hand
 

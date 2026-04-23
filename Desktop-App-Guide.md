@@ -1,6 +1,6 @@
 # Lumina Desktop App
 
-v0.7.0 ships a macOS SwiftUI app on top of the headless runtime. This page is the user guide.
+v0.7.0 shipped the macOS SwiftUI app on top of the headless runtime; v0.7.1 is a reliability + polish pass (stable MAC, cancel-safe retry, serial tail in the running-VM window, Agent Images sidebar). This page is the user guide.
 
 ## Install
 
@@ -11,7 +11,7 @@ bash scripts/build-app.sh --install
 
 The script builds the SPM `LuminaDesktopApp` target, wraps it in a `.app` bundle with `codesign --sign -` (ad-hoc) + Hardened Runtime + entitlements, copies to `/Applications/Lumina.app`, and launches.
 
-**Gatekeeper first-run:** macOS will warn about an unidentified developer. Right-click `Lumina.app` → Open → confirm. Notarization lands in v0.7.1 when an Apple Developer account is provisioned.
+**Gatekeeper first-run:** macOS will warn about an unidentified developer. Right-click `Lumina.app` → Open → confirm. Notarization moved from v0.7.1 to v0.7.2 — the `build-app.sh` scaffolding already selects the right entitlements per cert class (`Developer ID Application` flips to the bridged-networking entitlements file; `Apple Distribution` likewise), so enabling it is enrollment + CI secrets, not code.
 
 Prebuilt `.dmg` downloads start with v0.7.0 releases on [GitHub](https://github.com/abdul-abdi/lumina/releases).
 
@@ -40,9 +40,10 @@ The library opens empty with a hero welcome: four action cards — **Try Ubuntu*
 └────────────┴─────────────────────────────────────────┘
 ```
 
-**Sidebar** — NavigationSplitView with `.sidebar` material. Three sections:
+**Sidebar** — NavigationSplitView with `.sidebar` material. Four sections:
 - LIBRARY · All VMs / Running (with live count)
 - BY OS · Linux / Windows / macOS (with per-family counts)
+- AGENT · Agent Images (v0.7.1) — surfaces `~/.lumina/images/*`
 - ACTIVITY · Downloads / Snapshots
 
 **Toolbar** — segmented Grid / List picker, Appearance menu (System / Light / Dark), `+` New VM button.
@@ -170,11 +171,44 @@ The app follows the system appearance by default. Override via the sun/moon tool
 
 The phosphor-amber brand accent `#FFB347` stays the same in both modes; surface tokens invert (warm cream in light, graphite in dark).
 
-## What's next (v0.7.1 / v0.8)
+## Agent Images sidebar (v0.7.1)
 
-- Notarized `.dmg` via Developer ID (when Apple Dev account is provisioned)
+The sidebar's **AGENT → Agent Images** section surfaces custom images built via the CLI:
+
+```bash
+lumina images create mypy --from default --run "apk add python3"
+```
+
+`mypy` now appears in the Desktop sidebar alongside `default`, `minimal`, `default-legacy`, etc. Each row shows:
+
+- **Name** + a glyph — filled box for user-built, outline for baseline
+- **BASELINE** or **ROSETTA** badge (baseline = the pristine `default`; rosetta = image built with `--rosetta`)
+- **Metadata** — `from <base> · <created-date>` + the build command (`apk add python3`)
+- **Size on disk** — via `URLResourceKey.totalFileAllocatedSizeKey`, excludes symlinked shared assets so `default-legacy`'s ~0-byte size accurately reflects its symlink-heavy layout
+
+Row actions:
+
+| Action | What it does |
+|---|---|
+| **Copy `run`** | Copies `lumina run --image <name> 'uname -a'` to clipboard for quick shell-paste |
+| **Open in Terminal** | Spawns Terminal.app via `osascript` with `lumina session start --image <name>` pre-filled. You get a persistent session SID in the terminal; follow up with `lumina exec $SID …`, `lumina cp`, `lumina session stop`. |
+| **Remove** | Calls `ImageStore.clean()`. Hidden for baseline images behind the BASELINE badge — delete those via `lumina images remove <name>` if you really want to. |
+
+**Why not boot an agent image directly in a Desktop window?** Agent VMs are headless — vsock + `lumina-agent` only, no framebuffer. A running-VM window needs a graphics device. An in-app terminal widget for agent VMs is a v0.7.2+ wishlist item; for now the Open in Terminal action is the path.
+
+## Serial tail during boot + crash (v0.7.1)
+
+Previously the running-VM window showed a plain "CONNECTING TO DISPLAY… VZ handshake in progress" panel during EFI firmware init, bootloader, and the first 300–500 ms of kernel boot — the stretch where no virtio-GPU driver has claimed the framebuffer yet. Users couldn't tell "booting normally" from "silently panicked."
+
+v0.7.1 adds a bottom-docked **SERIAL (tail)** strip while `session.status == .booting`. A ~4 Hz Task polls `VM.serialTail(lines: 12)` into `session.serialDigest`; `RunningVMView` renders the tail ANSI-CSI-stripped, selectable, capped at 120pt high so the `[ BOOTING ]` brand mark stays visible above. On `.crashed` the tail expands to 24 lines under the crash reason — usually the `dracut` / `systemd` line that preceded the panic.
+
+No configuration knob; serial mirror runs for the VM's lifetime (start → shutdown/stop). Cancelled in `shutdown()` and `handleExternalStop()`.
+
+## What's next (v0.7.2 / v0.8)
+
+- Notarized `.dmg` via Developer ID — blocked on Apple Developer Program enrollment. Scaffolding in `scripts/build-app.sh` already selects the right per-cert-class entitlements; only the CI secrets + `notarytool submit --wait` + staple need to land.
 - Lumina Guest Additions repo at `https://guest.lumina.app/` — activates the cloud-init-seeded clipboard/drag-drop (host → guest) in Linux guests
 - Per-VM Settings window (9 tabs) — currently only the minimum viable Preferences exists
 - Snapshot tree browser with VZ `saveMachineStateTo` / `restoreMachineStateFrom`
-- Menu bar status item — persistent Dock-adjacent indicator showing running VMs
-- Multi-display per VM (VZ supports it; windowing UX is the gate)
+- Menu bar status item — persistent Dock-adjacent indicator showing running VMs (partially done in v0.7.1 via `AppModel.runningCount` — the menu-bar `square.on.square` already shows a live count)
+- Multi-display per VM — `GraphicsConfig.additionalDisplays` ships in v0.7.1 at the config level; full Desktop UI (arranging N `LuminaVirtualMachineView` panes) is the gate
